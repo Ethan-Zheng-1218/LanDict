@@ -45,9 +45,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/prepare-local-translat
 - `src/lib/`、`src/components/`：公共逻辑和组件。
 - `src-tauri/src/`：桌面命令、取词、阅读抓取、翻译和文件导出。
 - `tools/`：词典处理、翻译准备和安装器工具。
+- `cloudflare/auth-sync-worker/`：账号与同步服务，包含 Worker、D1 数据表及 Wrangler 配置。
+- `src/features/sync/`：登录会话、同步合并、删除记录及设置修改时间。
 - `docs/`：用户指南、发布说明及历史设计资料。
 
 浏览器插件是独立项目，不从该仓库构建。
+
+## 云同步服务
+
+客户端默认地址在 `src/features/sync/cloudAuth.ts` 的 `DEFAULT_CLOUD_SERVER_URL` 中；可在设置的高级云端服务地址中修改。服务端源码位于 `cloudflare/auth-sync-worker/src/worker.js`，表结构位于 `schema.sql`。
+
+自行部署时需要自己的 Cloudflare Worker 与 D1 数据库，并在 `wrangler.jsonc` 中配置自己的绑定与数据库 ID。仓库内的配置不代表部署权限。同步快照包含全部设置及 AI API Key；部署者应根据[隐私说明](privacy.md)评估数据访问范围。
 
 ## 检查与测试
 

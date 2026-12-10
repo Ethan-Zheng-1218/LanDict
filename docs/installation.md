@@ -2,22 +2,22 @@
 
 ## 下载
 
-请从 [LanDict 官方 Releases](https://github.com/Ethan-Zheng-1218/LanDict/releases/latest) 下载 Windows x64 安装包。当前版本为 **0.1.11**，文件名为 `LanDict_0.1.11_x64-setup.exe`，大小为 **42,673,243 字节**。
+请从 [LanDict 官方 Releases](https://github.com/Ethan-Zheng-1218/LanDict/releases/latest) 下载 Windows x64 安装包。当前源码版本为 **1.2.2**；安装包是否已发布请以 Releases 的附件列表为准。已在开发电脑核对的 1.2.2 安装包名为 `LanDict_1.2.2_x64-setup.exe`，大小 **42,676,508 字节**。
 
 GitHub 自动生成的 Source code ZIP/TAR 是源码，不是可直接运行的 Windows 安装包。
 
 ## 校验文件
 
-发布页同时提供 `SHA256SUMS.txt`。在 PowerShell 中运行：
+1.2.2 校验记录见 [SHA256SUMS](releases/v1.2.2-SHA256SUMS.txt)；Release 附件中的 `SHA256SUMS.txt` 仅在上传完成后可下载。在 PowerShell 中运行：
 
 ```powershell
-Get-FileHash -LiteralPath "$env:USERPROFILE\Downloads\LanDict_0.1.11_x64-setup.exe" -Algorithm SHA256
+Get-FileHash -LiteralPath "$env:USERPROFILE\Downloads\LanDict_1.2.2_x64-setup.exe" -Algorithm SHA256
 ```
 
-将路径改为自己的下载位置。0.1.11 安装包的 SHA-256 应为：
+将路径改为自己的下载位置。1.2.2 安装包的 SHA-256 应为：
 
 ```text
-A47C155074CE2DAB1A1F6DED61EC0D7AAD93E8AF33A02325777844BA54171F8A
+8553EFCFCD36E62380D299477D6825D26750926BF8A75BD4E7D7945648D6BC93
 ```
 
 如果结果不一致，请重新从发布页下载并核对。
@@ -27,7 +27,7 @@ A47C155074CE2DAB1A1F6DED61EC0D7AAD93E8AF33A02325777844BA54171F8A
 1. 运行安装包，阅读软件使用协议。
 2. 选择开机自启、保留本地安装包和桌面快捷方式等选项，然后开始安装。
 3. 安装完成后启动 LanDict。
-4. 打开“设置 → 关于”，确认显示 **0.1.11**。
+4. 打开“设置 → 关于”，确认显示与安装包一致的版本；1.2.2 应显示 **1.2.2**。
 
 安装采用当前用户模式。当前开发环境为 Windows 11 x64，Windows 10 兼容性未验证。应用依赖 Microsoft Edge WebView2；机器缺少该组件时，首次安装可能需要联网。
 
@@ -42,6 +42,10 @@ A47C155074CE2DAB1A1F6DED61EC0D7AAD93E8AF33A02325777844BA54171F8A
 升级前建议在生词本使用“导出”保存 JSON 备份，再退出正在运行的 LanDict 并运行新版安装包。应用可能仍在系统托盘中运行，可从托盘退出。
 
 JSON 生词备份包含生词、笔记、学习状态和收藏时间，不等同于全部应用设置与背词复习进度的备份。恢复时从生词本“导入”选择备份；重复词会跳过，不覆盖已有词条。
+
+## 账号与云同步
+
+普通查词无需注册。在设置的账号面板中注册或登录，可合并同步已有本机数据。同步会上传全部应用设置，包括 AI API Key，使用前请阅读[隐私说明](privacy.md)。更换设备前点击“立即同步”，在新设备登录后再检查数据；离线修改会等到下一次成功同步才传播。
 
 ## 常见问题
 
