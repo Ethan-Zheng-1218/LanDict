@@ -237,6 +237,11 @@ Function PageReinstall
 
   nsis_tauri_utils::SemverCompare "${VERSION}" $R0
   Pop $R0
+  ; Upgrade or same-version reinstall goes straight into the custom LanDict installer UI.
+  ${If} $WixMode = 0
+  ${AndIf} $R0 >= 0
+    Abort
+  ${EndIf}
   ; Reinstalling the same version
   ${If} $R0 = 0
     StrCpy $R1 "$(alreadyInstalledLong)"

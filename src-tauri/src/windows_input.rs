@@ -67,10 +67,45 @@ unsafe extern "system" fn mouse_hook(code: i32, message: WPARAM, data: LPARAM) -
     unsafe { CallNextHookEx(None, code, message, data) }
 }
 
-pub fn show_without_activation(window: &tauri::WebviewWindow) -> tauri::Result<()> {
-    // Keep NOACTIVATE until an explicit pointer press activates the card.
-    window.set_focusable(false)?;
-    window.show()
+fn ensure_no_activate(hwnd: HWND) {
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        if (style & WS_EX_NOACTIVATE.0 as isize) == 0 {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE.0 as isize);
+        }
+    }
+}
+
+pub fn place_popup_without_activation(
+    window: &tauri::WebviewWindow,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    show: bool,
+) -> tauri::Result<()> {
+    let hwnd = HWND(window.hwnd()?.0);
+    ensure_no_activate(hwnd);
+    let mut flags = SWP_NOACTIVATE;
+    let insert_after = if show {
+        flags |= SWP_SHOWWINDOW;
+        Some(HWND_TOPMOST)
+    } else {
+        flags |= SWP_NOZORDER;
+        None
+    };
+    unsafe {
+        let _ = SetWindowPos(hwnd, insert_after, x, y, width, height, flags);
+    }
+    Ok(())
+}
+
+pub fn hide_without_activation(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let hwnd = HWND(window.hwnd()?.0);
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_HIDE);
+    }
+    Ok(())
 }
 
 pub fn copy_text(owner: HWND, text: &str) -> Result<()> {

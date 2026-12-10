@@ -198,6 +198,9 @@
 .records-empty p { margin: 0; color: var(--text-muted); font-size: var(--font-size-control); }
 .records-empty a { margin-top: 10px; color: var(--interactive-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); text-decoration: none; }
 .query-history-query { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-body); }
+.query-header-actions { display: inline-flex; align-items: center; gap: var(--spacing-xs); flex-wrap: wrap; }
+.query-back-button { color: var(--text-secondary); }
+.query-back-button:hover { color: var(--blue-primary); }
 .query-history-meta { flex: none; color: var(--text-faint); font-size: var(--font-size-sm); }
 .query-history-empty { margin: var(--space-3) 0 0; color: var(--text-faint); font-size: var(--font-size-control); }
 
@@ -234,6 +237,28 @@
 @media (prefers-reduced-motion: reduce) { .settings-accent-thumb { transition: none; } }
 .settings-value { flex-shrink: 0; color: var(--blue-primary); font-size: var(--type-secondary); }
 .settings-value.configured { color: var(--status-success); }
+.settings-value.failed { color: var(--interactive-danger); }
+.account-sync-panel { display: grid; gap: var(--spacing-sm); }
+.account-auth-form { display: grid; gap: 10px; }
+.settings-form-heading > .account-mode-tabs { display: inline-flex; flex-direction: row; align-items: center; flex-shrink: 0; padding: 3px; border-radius: var(--radius-pill); background: var(--bg-soft); gap: 2px; }
+.account-mode-tab { border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font-size: var(--type-muted); padding: 5px 14px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.account-mode-tab.active { background: var(--bg-surface); color: var(--text-primary); font-weight: var(--font-weight-medium); box-shadow: var(--shadow-card); }
+.account-identity { display: flex !important; align-items: center; gap: var(--spacing-sm); }
+.account-identity > div:last-child { display: grid; gap: 2px; }
+.account-avatar { display: grid; width: 36px; height: 36px; place-items: center; border-radius: var(--radius-circle); background: var(--bg-active); color: var(--blue-primary); flex-shrink: 0; }
+.account-advanced { margin-top: var(--spacing-sm); padding: 10px var(--spacing-md); border: 1px solid var(--border-soft); border-radius: var(--radius-control); background: var(--bg-soft); color: var(--text-secondary); font-size: var(--type-muted); }
+.account-advanced summary { cursor: pointer; user-select: none; }
+.account-advanced-body { display: grid; gap: 10px; margin-top: 10px; }
+.sidebar-account-button.is-logged-in { min-height: 44px; padding-block: 6px; background: var(--bg-active); border: 1px solid var(--border-soft); }
+.sidebar-account-avatar { position: relative; display: inline-grid; width: 26px; height: 26px; place-items: center; flex-shrink: 0; border-radius: var(--radius-circle); background: var(--blue-primary); color: var(--interactive-on-primary); font-size: 12px; font-weight: 600; line-height: 1; }
+.sidebar-account-dot { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: var(--radius-circle); border: 2px solid var(--bg-surface); background: var(--status-success); }
+.sidebar-account-dot.status-syncing { background: var(--blue-primary); }
+.sidebar-account-dot.status-error { background: var(--interactive-danger); }
+.sidebar-account-info { display: grid; min-width: 0; line-height: 1.2; text-align: left; }
+.sidebar-account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-secondary); font-weight: var(--font-weight-medium); color: var(--text-primary); }
+.sidebar-account-status { font-size: 11px; color: var(--status-success); }
+.sidebar-account-status.status-syncing { color: var(--blue-primary); }
+.sidebar-account-status.status-error { color: var(--interactive-danger); }
 .settings-form-card { margin-top: var(--spacing-sm); padding: 12px var(--spacing-md); gap: 10px; }
 .settings-form-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-xs); }
 .settings-form-heading > div { display: grid; gap: var(--spacing-xs); }

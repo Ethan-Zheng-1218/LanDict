@@ -46,6 +46,7 @@ struct Runtime {
     settings: LookupSettings,
     configuration: u64,
     ready: bool,
+    visible: bool,
     snapshot: HoverSnapshot,
     status: CaptureStatus,
     popup: PopupInteraction,
@@ -82,6 +83,7 @@ fn clear(app: &tauri::AppHandle, state: &MouseLookupState) {
     let snapshot = {
         let mut runtime = state.0.lock().unwrap();
         runtime.popup.bounds = None;
+        runtime.visible = false;
         if runtime.snapshot.sample.is_none() {
             return;
         }
@@ -91,6 +93,9 @@ fn clear(app: &tauri::AppHandle, state: &MouseLookupState) {
     };
     let _ = app.emit_to("mouse-lookup", "mouse-lookup", &snapshot);
     if let Some(window) = app.get_webview_window("mouse-lookup") {
+        #[cfg(windows)]
+        let _ = crate::windows_input::hide_without_activation(&window);
+        #[cfg(not(windows))]
         let _ = window.hide();
     }
 }
@@ -166,7 +171,7 @@ pub fn resize_mouse_lookup(
     width: u32,
     height: u32,
 ) -> tauri::Result<()> {
-    position_popup(&app, id, width.clamp(228, 480), height.clamp(180, 360))
+    position_popup(&app, id, width.clamp(228, 480), height.clamp(180, 360), true)
 }
 
 #[tauri::command]
@@ -184,14 +189,20 @@ pub fn copy_mouse_lookup_content(app: tauri::AppHandle, text: String) -> Result<
     Err("鼠标取词仅支持 Windows".into())
 }
 
-fn position_popup(app: &tauri::AppHandle, id: u64, width: u32, height: u32) -> tauri::Result<()> {
+fn position_popup(
+    app: &tauri::AppHandle,
+    id: u64,
+    width: u32,
+    height: u32,
+    show_if_hidden: bool,
+) -> tauri::Result<()> {
     let state = app.state::<MouseLookupState>();
-    let (anchor, old_bounds) = {
+    let (anchor, old_bounds, visible) = {
         let runtime = state.0.lock().unwrap();
         if runtime.snapshot.sample.as_ref().map(|sample| sample.id) != Some(id) {
             return Ok(());
         }
-        (runtime.anchor, runtime.popup.bounds)
+        (runtime.anchor, runtime.popup.bounds, runtime.visible)
     };
     let Some(anchor) = anchor else {
         return Ok(());
@@ -223,11 +234,23 @@ fn position_popup(app: &tauri::AppHandle, id: u64, width: u32, height: u32) -> t
     } else {
         popup_position(anchor, bounds, size, (12.0 * scale) as i32)
     };
-    if old_bounds.is_some_and(|old| old.x == x && old.y == y && old.width == size.0 && old.height == size.1) {
+    let should_show = show_if_hidden && !visible;
+    if !should_show
+        && old_bounds
+            .is_some_and(|old| old.x == x && old.y == y && old.width == size.0 && old.height == size.1)
+    {
         return Ok(());
     }
-    window.set_size(tauri::PhysicalSize::new(size.0 as u32, size.1 as u32))?;
-    window.set_position(tauri::PhysicalPosition::new(x, y))?;
+    #[cfg(windows)]
+    crate::windows_input::place_popup_without_activation(&window, x, y, size.0, size.1, should_show)?;
+    #[cfg(not(windows))]
+    {
+        window.set_size(tauri::PhysicalSize::new(size.0 as u32, size.1 as u32))?;
+        window.set_position(tauri::PhysicalPosition::new(x, y))?;
+        if should_show {
+            window.show()?;
+        }
+    }
     let mut runtime = state.0.lock().unwrap();
     if runtime.snapshot.sample.as_ref().map(|sample| sample.id) == Some(id) {
         runtime.popup.open(ScreenRect {
@@ -236,6 +259,9 @@ fn position_popup(app: &tauri::AppHandle, id: u64, width: u32, height: u32) -> t
             width: size.0,
             height: size.1,
         });
+        if should_show {
+            runtime.visible = true;
+        }
     }
     Ok(())
 }
@@ -319,7 +345,7 @@ pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     .skip_taskbar(true)
     .visible(false)
     .focused(false)
-    .focusable(true)
+    .focusable(false)
     .transparent(true)
     .shadow(false)
     .build()?;
@@ -456,9 +482,9 @@ fn worker(app: tauri::AppHandle, state: MouseLookupState) {
             {
                 return;
             }
-            let Some(window) = handle.get_webview_window("mouse-lookup") else {
+            if handle.get_webview_window("mouse-lookup").is_none() {
                 return;
-            };
+            }
             let snapshot = {
                 let mut runtime = shared.0.lock().unwrap();
                 if runtime.configuration != generation || !runtime.settings.enabled {
@@ -485,23 +511,8 @@ fn worker(app: tauri::AppHandle, state: MouseLookupState) {
                 });
                 runtime.snapshot.clone()
             };
-            let word_length = snapshot
-                .sample
-                .as_ref()
-                .map(|sample| sample.word.len())
-                .unwrap_or(0) as u32;
-            let _ = position_popup(
-                &handle,
-                snapshot.revision,
-                (word_length * 13 + 120).clamp(228, 480),
-                230,
-            );
-            let runtime = shared.0.lock().unwrap();
-            if runtime.snapshot.revision != snapshot.revision {
-                return;
-            }
+            // Let the webview render and measure the new word before atomically positioning and showing it.
             let _ = handle.emit_to("mouse-lookup", "mouse-lookup", &snapshot);
-            let _ = crate::windows_input::show_without_activation(&window);
         });
     }
 }

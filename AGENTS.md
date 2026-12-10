@@ -18,10 +18,10 @@
 也不读取它的源码（插件侧自带 vendored 的 `lib/ecdictAdapter.ts` 等模块）。
 
 安装包交付规则：
-每次更新打包都必须递增版本号，同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 和 `src-tauri/tauri.conf.json`；设置里的版本号直接读取应用版本，不写死。安装包名称必须包含本次版本号，例如 `LanDict_0.1.1_x64-setup.exe`，与旧版本区分并保留旧版本安装包。
+每次更新打包都必须递增版本号（**逢十进位规则**：当第三位版本号超过 10 时，向第二位进位并把第三位归为 1，例如 `1.1.10` 的下一版为 `1.2.1`，`1.2.10` 的下一版为 `1.3.1`），同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 和 `src-tauri/tauri.conf.json`；设置里的版本号直接读取应用版本，不写死。安装包名称必须包含本次版本号，例如 `LanDict_0.1.1_x64-setup.exe`，与旧版本区分并保留旧版本安装包。
 打包前核对四处版本一致；`tools/installer/build-release.ps1` 会拒绝版本不一致或重复使用已有安装包版本。安装后必须在设置的“关于”页面核实新版本号。
 0. **不要主动打包。** 只有用户明确要求打包时，才运行 `tools/installer/` 下的流程或 `pnpm tauri build`；
    日常改动只改源代码，用 dev 页面（本地 vite 服务）自检。下面三条只在真的打包之后适用。
 1. 每次构建出安装包后，回复里必须给出**可点击的绝对路径**（Markdown 文件链接），不给相对路径、不给“在 target 里”。
-2. 同时复制一份到用户桌面（`%USERPROFILE%\Desktop`），文件名保持 `<产品名>_<版本>_<架构>-setup.exe`，旧的同名文件直接替换。
+2. 同时复制一份到用户桌面（`%USERPROFILE%\Desktop`），文件名保持 `<产品名>_<版本>_<架构>-setup.exe`，并**自动删除桌面上旧版本的 `LanDict_*_x64-setup.exe` 安装包**（桌面只保留最新一版；`src-tauri/target/release/bundle/nsis/` 下的历史版本继续保留以便版本防重与回滚）。
 3. 若能打开所在位置，顺手用资源管理器选中该文件，方便用户直接双击。

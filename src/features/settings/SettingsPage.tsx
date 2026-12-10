@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { IconButton } from "@/components/ui/icon-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { Check, Info, Languages, Palette, Settings2, X } from "@/components/ui/icon";
+import { Check, Info, Languages, Palette, Settings2, User, X } from "@/components/ui/icon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { loadSettings, saveSettings, SETTINGS_CHANGED_EVENT, type MouseLookupSettings, type ReadingSettings, type TranslationSettings } from "./settingsStore";
@@ -14,19 +14,21 @@ import { testAiConnection } from "../translation/aiTranslationProvider";
 import { getSpeechVoice } from "../reading/speech";
 import { ThemePicker } from "./ThemePicker";
 import { AutostartSetting } from "./AutostartSetting";
+import { AccountSyncPanel } from "../sync/AccountSyncPanel";
 import { version as appVersion } from "../../../package.json";
 
-type SettingsSection = "general" | "appearance" | "translation" | "about";
+export type SettingsSectionId = "general" | "account" | "appearance" | "translation" | "about";
 
-const sections: { id: SettingsSection; label: string; icon: typeof Settings2 }[] = [
+const sections: { id: SettingsSectionId; label: string; icon: typeof Settings2 }[] = [
   { id: "general", label: "通用", icon: Settings2 },
+  { id: "account", label: "登录", icon: User },
   { id: "appearance", label: "主题", icon: Palette },
   { id: "translation", label: "翻译", icon: Languages },
   { id: "about", label: "关于", icon: Info },
 ];
 
-export function SettingsPage({ onClose }: { onClose?: () => void } = {}) {
-  const [section, setSection] = useState<SettingsSection>("general");
+export function SettingsPage({ onClose, initialSection = "general" }: { onClose?: () => void; initialSection?: SettingsSectionId } = {}) {
+  const [section, setSection] = useState<SettingsSectionId>(initialSection);
   const initialSettings = loadSettings();
   const [translation, setTranslation] = useState<TranslationSettings>(initialSettings.translation);
   const [reading, setReading] = useState<ReadingSettings>(initialSettings.reading);
@@ -80,6 +82,9 @@ export function SettingsPage({ onClose }: { onClose?: () => void } = {}) {
     const update = () => {
       const current = loadSettings();
       const settings = current.mouseLookup;
+      setTranslation(current.translation);
+      setReading(current.reading);
+      setTheme(current.appearance.theme);
       setAutoAi(current.query.aiEnabled);
       setMouseLookup(settings);
       setDelayInput(String(settings.delayMs));
@@ -169,6 +174,12 @@ export function SettingsPage({ onClose }: { onClose?: () => void } = {}) {
             </SettingsSection>
           )}
 
+          {section === "account" && (
+            <SettingsSection title="登录">
+              <AccountSyncPanel />
+            </SettingsSection>
+          )}
+
           {section === "appearance" && (
             <SettingsSection title="主题" description="选择你喜欢的主题，应用后将立即生效并自动保存。">
               <ThemePicker theme={theme} onChange={(next) => {
@@ -193,6 +204,10 @@ export function SettingsPage({ onClose }: { onClose?: () => void } = {}) {
                 <label className="settings-switch"><input aria-label="AI 自动翻译" checked={autoAi} onChange={(event) => {
                   saveSettings({ query: { aiEnabled: event.target.checked } });
                 }} type="checkbox" /><span /></label>
+              </div>
+              <div className="settings-row">
+                <div><strong>取词器AI自动翻译</strong><span>开启后鼠标取词自动展开并翻译语境义，关闭后需手动展开</span></div>
+                <label className="settings-switch"><input aria-label="取词器AI自动翻译" checked={mouseLookup.aiAutoTranslate} onChange={(event) => updateMouseLookup("aiAutoTranslate", event.target.checked)} type="checkbox" /><span /></label>
               </div>
               <Card className="settings-form-card">
                 <div className="settings-form-heading"><div><strong>AI 翻译服务</strong></div><span className={translation.apiKey.trim() ? "settings-value configured" : "settings-value"}>{translation.apiKey.trim() ? "可用" : "未配置"}</span></div>

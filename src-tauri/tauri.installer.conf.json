@@ -1,6 +1,8 @@
 {
   "bundle": {
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "licenseFile": "windows/agreement.txt",
     "windows": {
       "nsis": {
@@ -8,10 +10,17 @@
         "installerIcon": "target/installer-preview/assets/installer.ico",
         "uninstallerIcon": "target/installer-preview/assets/installer.ico",
         "installMode": "currentUser",
-        "languages": ["SimpChinese", "English"],
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
         "displayLanguageSelector": false,
         "compression": "lzma",
         "startMenuFolder": "LanDict"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
       }
     }
   }

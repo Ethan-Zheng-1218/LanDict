@@ -2,6 +2,7 @@ import { dispatchStorageEvent, readStored, writeStored } from "../../lib/browser
 import { findAiProviderPreset } from "./aiProviders";
 
 export const SETTINGS_STORAGE_KEY = "landict.settings";
+export const SETTINGS_UPDATED_AT_STORAGE_KEY = "landict.settings.updated-at.v1";
 export const SETTINGS_CHANGED_EVENT = "landict-settings-changed";
 
 export type TranslationProvider = "openai-compatible" | "deepseek" | "openai";
@@ -29,7 +30,7 @@ export type QuerySettings = {
 export type AppTheme = "lime" | "black" | "blue";
 export type AppearanceSettings = { theme: AppTheme };
 
-export type MouseLookupSettings = { enabled: boolean; delayMs: number; ocrEnabled: boolean };
+export type MouseLookupSettings = { enabled: boolean; delayMs: number; ocrEnabled: boolean; aiAutoTranslate: boolean };
 
 export function normalizeMouseLookupSettings(value?: Partial<MouseLookupSettings>): MouseLookupSettings {
   return {
@@ -37,6 +38,7 @@ export function normalizeMouseLookupSettings(value?: Partial<MouseLookupSettings
     delayMs: typeof value?.delayMs === "number" && Number.isFinite(value.delayMs)
       ? Math.max(100, Math.min(3000, Math.round(value.delayMs))) : 500,
     ocrEnabled: typeof value?.ocrEnabled === "boolean" ? value.ocrEnabled : true,
+    aiAutoTranslate: typeof value?.aiAutoTranslate === "boolean" ? value.aiAutoTranslate : false,
   };
 }
 
@@ -124,6 +126,7 @@ export function saveSettings(partial: Partial<Settings>): Settings {
     mouseLookup: normalizeMouseLookupSettings({ ...current.mouseLookup, ...partial.mouseLookup }),
   };
   writeStored(SETTINGS_STORAGE_KEY, next);
+  writeStored(SETTINGS_UPDATED_AT_STORAGE_KEY, new Date().toISOString());
   dispatchStorageEvent(SETTINGS_CHANGED_EVENT);
   return next;
 }

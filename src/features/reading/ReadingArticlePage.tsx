@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams, type NavigateFunction } from "react-router-dom";
-import { ArrowLeft, Copy, Eraser, Languages, Palette, Pause, Play, Sparkles, Star, StickyNote, Type, Volume2 } from "@/components/ui/icon";
+import { ArrowLeft, ChevronRight, Copy, Eraser, Languages, Palette, Pause, Play, Sparkles, Star, StickyNote, Type, Volume2 } from "@/components/ui/icon";
 
 import { addLearningEvent } from "../learning/learningStore";
 import { removeVocabulary, saveVocabulary, useVocabulary, type VocabularyEntry } from "../vocabulary/vocabularyStore";
@@ -597,7 +597,7 @@ export function ReadingArticlePage() {
 
   return <section className="reading-article-page" aria-label="阅读文章">
     {outlineSlot && outlineNavigation && createPortal(outlineNavigation, outlineSlot)}
-    <section className="reading-reader-shell">
+    <section className={`reading-reader-shell${panelOpen ? "" : " is-panel-collapsed"}`}>
       <div aria-label="阅读工具" className="reading-toolbar" role="toolbar">
         <div className="reading-toolbar-layout">
           <div className="reading-toolbar-article-slot">
@@ -619,8 +619,8 @@ export function ReadingArticlePage() {
           </div>
           <section className="reading-reflection" aria-label="读后记录"><h3>读完了，留下点什么。</h3><div className="reading-reflection-box"><textarea aria-label="读后感" className="reading-reflection-textarea" maxLength={280} onChange={(event) => { setReflection(event.target.value); setReflectionStatus(""); }} placeholder="写下你对这篇文章的想法……" value={reflection} /><div className="reading-reflection-actions"><span>{reflection.length} / 280</span><span className="reading-reflection-status">{reflectionStatus}</span><Button size="sm" variant="primary" onClick={() => { if (!reflection.trim()) { toast("先写一点内容"); return; } setReflectionStatus("已保存 · 刚刚"); toast("已保存"); }} type="button">保存</Button></div></div></section>
         </article></main>
-        <aside className="reading-side-drawer is-open">
-          <Card role="complementary" aria-label="生词本" className="reading-right-panel reading-vocabulary-sidebar" data-testid="reader-side-panel" id="readerSidePanel"><ReadingVocabularySidebar entries={articleVocabulary} onOpen={() => navigate("/vocabulary")} onRemove={(word) => { removeVocabulary(word); toast(`已从生词本移除 ${word}`); }} /></Card>
+        <aside className={`reading-side-drawer${panelOpen ? " is-open" : ""}`}><button className={`reading-panel-toggle${panelOpen ? " is-open" : " is-collapsed"}`} aria-label={panelOpen ? "收起阅读侧栏" : "展开阅读侧栏"} aria-expanded={panelOpen} aria-controls="readerSidePanel" onClick={() => setPanelOpen((open) => !open)} title={panelOpen ? "收起本篇生词本" : "打开本篇生词本"} type="button"><ChevronRight aria-hidden="true" className="reading-panel-toggle-icon" size={14} /></button>
+          <Card role="complementary" aria-label="生词本" className="reading-right-panel reading-vocabulary-sidebar" data-testid="reader-side-panel" id="readerSidePanel" hidden={!panelOpen}><ReadingVocabularySidebar entries={articleVocabulary} onOpen={() => navigate("/vocabulary")} onRemove={(word) => { removeVocabulary(word); toast(`已从生词本移除 ${word}`); }} /></Card>
         </aside>
       </div>
     </section>

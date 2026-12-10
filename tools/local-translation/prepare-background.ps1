@@ -2,7 +2,8 @@ param([Parameter(Mandatory=$true)][string]$Root)
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$bundle = $PSScriptRoot
+$bundle = $PSScriptRoot -replace '^\\\\\?\\', ''
+$Root = $Root -replace '^\\\\\?\\', ''
 $payload = Join-Path $Root 'v1'
 $cache = Join-Path $Root 'downloads-v1'
 $ready = Join-Path $payload 'ready.json'
@@ -123,7 +124,8 @@ try {
                 Expand-Verified $archive (Join-Path $runtime 'deps')
             }
             [IO.File]::WriteAllText((Join-Path $runtime 'python312._pth'), "python312.zip`n.`ndeps`nimport site`n", [Text.Encoding]::ASCII)
-            Copy-Item -Path (Join-Path $bundle 'crt/*.dll') -Destination $runtime -Force
+            Get-ChildItem -LiteralPath (Join-Path $bundle 'crt') -Filter '*.dll' -File |
+                ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $runtime -Force }
             foreach ($model in @(
                 @('translate-en_zh-1_9','433e7c4f034d87fbe2353161e05f18646d7999452f801a4e1f0378522b9850ab'),
                 @('translate-zh_en-1_9','62e7af5a3a48b530e47b7b3e5c78c2de79073ecd815750d2bf3ab35b4a67da2d')

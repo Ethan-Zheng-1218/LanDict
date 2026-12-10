@@ -44,7 +44,7 @@ function Wait-For([scriptblock]$condition,[int]$timeoutSeconds=90) {
 }
 
 function Invoke-Setup([string]$executable,[string[]]$arguments,[int]$timeoutSeconds=300) {
-    $process=Start-Process -FilePath $executable -ArgumentList $arguments -PassThru
+    $process=Start-Process -FilePath $executable -ArgumentList $arguments -PassThru -WindowStyle Hidden
     if (-not $process.WaitForExit($timeoutSeconds*1000)) { Stop-Process -Id $process.Id -Force; throw "setup timed out: $executable $arguments" }
     return $process.ExitCode
 }
@@ -60,7 +60,7 @@ function Wait-ForUninstall([int]$timeoutSeconds=180) {
 
 function Get-InstalledFiles {
     $files=[ordered]@{}
-    foreach ($relative in @('landict.exe','dictionaries\stardict.db','dictionaries\landict-oxford.db','dictionaries\landict-cedict.db','uninstall.exe')) {
+    foreach ($relative in @('landict.exe','dictionaries\stardict.db','dictionaries\landict-oxford.db','dictionaries\landict-cedict.db','uninstall.exe','local-translation\runtime\python.exe','local-translation\runtime\python312.zip','local-translation\runtime\msvcp140.dll','local-translation\runtime\deps\ctranslate2\_ext.cp312-win_amd64.pyd','local-translation\worker.py','local-translation\NOTICE.md','local-translation\MODEL-LICENSE.txt','local-translation\models\translate-en_zh-1_9\model\model.bin','local-translation\models\translate-en_zh-1_9\sentencepiece.model','local-translation\models\translate-zh_en-1_9\model\model.bin','local-translation\models\translate-zh_en-1_9\sentencepiece.model')) {
         $path=Join-Path $installDir $relative
         $files[$relative]=if (Test-Path -LiteralPath $path) { (Get-Item -LiteralPath $path).Length } else { $null }
     }
@@ -90,6 +90,17 @@ try {
     if (-not $desktopCreated) { Fail 'desktop shortcut missing although requested' }
     if (-not $startMenuCreated) { Fail 'start menu shortcut missing' }
     if (-not $runValue -or $runValue -notlike '*landict.exe*') { Fail "autostart Run entry missing or wrong: $runValue" }
+
+    # Run the installed private Python/models with networking blocked, not the developer's environment.
+    $translation=Join-Path $installDir 'local-translation'
+    $python=Join-Path $translation 'runtime/python.exe'
+    if (Test-Path -LiteralPath $python) {
+        $smoke='import sys,json; sys.path.insert(0,sys.argv[1]); import worker; worker.disable_network(); engine=worker.Engine(sys.argv[2]); en=engine.translate("phase out","en","zh"); zh=engine.translate("我们推迟到下周五。","zh","en"); assert en == "逐步淘汰", en; assert "Friday" in zh, zh; print(json.dumps({"en_zh":en,"zh_en":zh,"network":"blocked"},ensure_ascii=True))'
+        $result=& $python -X utf8 -B -c $smoke $translation (Join-Path $translation 'models') 2>&1
+        $code=$LASTEXITCODE
+        Add-Step 'A-offline-translation' @{ exitCode=$code; result=($result -join "`n") }
+        if ($code -ne 0) { Fail 'installed offline bilingual translation failed' }
+    } else { Fail 'installed offline Python runtime missing' }
 
     if (-not $SkipAppLaunch) {
         $appProcess=Start-Process -FilePath (Join-Path $installDir 'landict.exe') -PassThru

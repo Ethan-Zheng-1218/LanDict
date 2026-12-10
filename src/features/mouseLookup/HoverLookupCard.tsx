@@ -8,6 +8,7 @@ import { resolveQuery } from "../translation/translationService";
 import { describeAiError, requestAiPanels } from "../translation/aiTranslationProvider";
 import { fetchWordPronunciation } from "../translation/pronunciationService";
 import { getSpeechVoice } from "../reading/speech";
+import { loadSettings } from "../settings/settingsStore";
 import { copyHoverContent } from "./hoverActions";
 import type { HoverSample } from "./types";
 
@@ -28,23 +29,42 @@ export function HoverLookupCard({ sample, onClose, onActivate, onResize }: Hover
   const activeAudio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    const autoAi = Boolean(sample.context) && loadSettings().mouseLookup.aiAutoTranslate;
     setCopyStatus("");
     setSaveError("");
-    setAiExpanded(false);
+    setAiExpanded(autoAi);
     britishAudio.current = undefined;
-    setResult({ id: sample.id, meaning: "正在查询中文释义…", ai: sample.context ? "" : "未获取到当前句子", ipa: "" });
+    setResult({
+      id: sample.id,
+      meaning: "正在查询中文释义…",
+      ai: sample.context ? (autoAi ? "正在解释当前句子…" : "") : "未获取到当前句子",
+      ipa: "",
+    });
     /* 和其它页面同一条发音链路：英式免费音频 → 有道真人录音 → 系统语音。 */
     void fetchWordPronunciation(sample.word, controller.signal).then((pronunciation) => {
-      if (!controller.signal.aborted) britishAudio.current = pronunciation.british.audioUrl;
+      if (controller.signal.aborted) return;
+      britishAudio.current = pronunciation.british.audioUrl;
+      const fetchedIpa = pronunciation.british.ipa && pronunciation.british.ipa !== "—" ? pronunciation.british.ipa : "";
+      if (fetchedIpa) {
+        setResult((previous) => (previous.id === sample.id && !previous.ipa ? { ...previous, ipa: fetchedIpa } : previous));
+      }
     }).catch(() => {});
     void resolveQuery(sample.word, controller.signal, { ai: false }).then((value) => {
       if (controller.signal.aborted) return;
       const meaning = value.kind === "word" && value.status !== "error" ? value.meaning : "本地词库暂时不可用";
-      const ipa = value.kind === "word" && value.britishPhonetic !== "—" ? value.britishPhonetic : "";
-      setResult((previous) => ({ ...previous, meaning, ipa }));
+      const ipa = value.kind === "word" && value.britishPhonetic && value.britishPhonetic !== "—" ? value.britishPhonetic : "";
+      setResult((previous) => ({ ...previous, meaning, ipa: ipa || previous.ipa }));
     }).catch(() => {
       if (!controller.signal.aborted) setResult((previous) => ({ ...previous, meaning: "本地词库暂时不可用" }));
     });
+    if (autoAi) {
+      aiController.current = controller;
+      void requestAiPanels({ text: sample.word, mode: "word", context: sample.context }, controller.signal).then((panels) => {
+        if (!controller.signal.aborted) setResult((previous) => ({ ...previous, ai: panels.map((panel) => panel.body).join("\n") || "AI 未返回语境义" }));
+      }).catch((error: unknown) => {
+        if (!controller.signal.aborted) setResult((previous) => ({ ...previous, ai: describeAiError(error) }));
+      });
+    }
     return () => { controller.abort(); aiController.current?.abort(); activeAudio.current?.pause(); activeAudio.current = null; window.speechSynthesis?.cancel(); };
   }, [sample.id, sample.word, sample.context]);
 
@@ -66,10 +86,16 @@ export function HoverLookupCard({ sample, onClose, onActivate, onResize }: Hover
     };
     let disposed = false;
     let frame = 0;
+    let fallbackTimer = 0;
     const schedule = () => {
       if (disposed) return;
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
+      window.clearTimeout(fallbackTimer);
+      if (document.hidden) {
+        fallbackTimer = window.setTimeout(measure, 0);
+      } else {
+        frame = requestAnimationFrame(measure);
+      }
     };
     schedule();
     void document.fonts?.ready.then(schedule);
@@ -82,7 +108,7 @@ export function HoverLookupCard({ sample, onClose, onActivate, onResize }: Hover
     window.addEventListener("resize", onWidthChange);
     // The card height follows the native viewport. Observing that height feeds our own
     // set_size back into measurement. Only content or an actual width change needs a pass.
-    return () => { disposed = true; cancelAnimationFrame(frame); window.removeEventListener("resize", onWidthChange); };
+    return () => { disposed = true; cancelAnimationFrame(frame); window.clearTimeout(fallbackTimer); window.removeEventListener("resize", onWidthChange); };
   }, [sample.id, result, copyStatus, saveError, aiExpanded, onResize]);
 
   function toggleAi() {
@@ -152,7 +178,10 @@ export function HoverLookupCard({ sample, onClose, onActivate, onResize }: Hover
         <IconButton label={collected ? "取消收藏" : "收藏到本地生词本"} aria-pressed={collected} className="hover-lookup-collect" size="icon-xs" onClick={toggleCollection} type="button"><Star fill={collected ? "currentColor" : "none"} /></IconButton>
         <IconButton label="关闭取词窗口" className="hover-lookup-close" size="icon-xs" onClick={onClose} type="button"><X /></IconButton>
       </div>
-      {current.ipa && <button className="hover-lookup-phonetic" aria-label="英式发音" onClick={pronounce} type="button"><Volume2 />英 /{current.ipa.replace(/^\/+|\/+$/g, "")}/</button>}
+      <button className="hover-lookup-phonetic" aria-label="英式发音" onClick={pronounce} type="button">
+        <Volume2 />
+        {current.ipa.replace(/^\/+|\/+$/g, "") ? `英 /${current.ipa.replace(/^\/+|\/+$/g, "")}/` : "英 朗读"}
+      </button>
       {saveError && <span className="hover-lookup-copy-status" role="status">{saveError}</span>}
     </CardHeader>
     <CardContent>

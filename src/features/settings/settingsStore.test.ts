@@ -10,12 +10,12 @@ describe("settings store", () => {
       reading: { autoLookupWord: false, voiceAccent: "en-US" },
     } }));
     expect(loadSettings()).toMatchObject({
-      mouseLookup: { enabled: true, delayMs: 500, ocrEnabled: true },
+      mouseLookup: { enabled: true, delayMs: 500, ocrEnabled: true, aiAutoTranslate: false },
       reading: { autoLookupWord: false },
     });
-    saveSettings({ mouseLookup: { enabled: false, delayMs: -20, ocrEnabled: false } });
-    expect(loadSettings().mouseLookup).toEqual({ enabled: false, delayMs: 100, ocrEnabled: false });
-    saveSettings({ mouseLookup: { enabled: true, delayMs: Number.NaN, ocrEnabled: true } });
+    saveSettings({ mouseLookup: { enabled: false, delayMs: -20, ocrEnabled: false, aiAutoTranslate: true } });
+    expect(loadSettings().mouseLookup).toEqual({ enabled: false, delayMs: 100, ocrEnabled: false, aiAutoTranslate: true });
+    saveSettings({ mouseLookup: { enabled: true, delayMs: Number.NaN, ocrEnabled: true, aiAutoTranslate: false } });
     expect(loadSettings().mouseLookup.delayMs).toBe(500);
   });
 

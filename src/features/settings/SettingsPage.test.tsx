@@ -14,7 +14,17 @@ describe("SettingsPage", () => {
     fireEvent.change(screen.getByLabelText("鼠标停留时间"), { target: { value: "800" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "鼠标取词" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "本地 OCR 补充" }));
-    expect(loadSettings().mouseLookup).toEqual({ enabled: false, delayMs: 800, ocrEnabled: false });
+    expect(loadSettings().mouseLookup).toEqual({ enabled: false, delayMs: 800, ocrEnabled: false, aiAutoTranslate: false });
+  });
+
+  it("toggles hover lookup automatic AI translation in the translation section", () => {
+    render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "翻译" }));
+    const toggle = screen.getByRole("checkbox", { name: "取词器AI自动翻译" });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(loadSettings().mouseLookup.aiAutoTranslate).toBe(true);
   });
 
   it("allows clearing the delay field before typing a new value", () => {

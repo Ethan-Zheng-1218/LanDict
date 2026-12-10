@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { dispatchStorageEvent, readStored, writeStored } from "../../lib/browserStorage";
+import { clearVocabularyDeletion, recordVocabularyDeletion } from "../sync/tombstones";
 
 export const VOCABULARY_STORAGE_KEY = "landict.vocabulary.v1";
 export const VOCABULARY_CHANGED_EVENT = "landict:vocabulary-changed";
@@ -128,10 +129,12 @@ export function saveVocabulary(input: NewVocabularyEntry): VocabularyEntry {
       updatedAt: now,
     });
     entries[index] = updated;
+    clearVocabularyDeletion(normalized);
     persist(entries);
     return updated;
   }
   const entry = createEntry(input, 0, now);
+  clearVocabularyDeletion(normalized);
   persist([entry, ...entries]);
   return entry;
 }
@@ -150,6 +153,7 @@ export function addVocabularyEntries(inputs: NewVocabularyEntry[]): { added: num
       return;
     }
     known.add(word);
+    clearVocabularyDeletion(word);
     added.push(createEntry({ ...input, word }, index, now));
   });
   if (added.length) persist([...added, ...entries]);
@@ -176,13 +180,18 @@ export function updateVocabularyPronunciation(id: string, pronunciation: Pick<Vo
 
 export function removeVocabulary(idOrWord: string) {
   const normalized = normalizeVocabularyWord(idOrWord);
-  persist(listVocabulary().filter((entry) => entry.id !== idOrWord && normalizeVocabularyWord(entry.word) !== normalized));
+  const entries = listVocabulary();
+  const removed = entries.filter((entry) => entry.id === idOrWord || normalizeVocabularyWord(entry.word) === normalized);
+  for (const entry of removed) recordVocabularyDeletion(entry.word);
+  if (!removed.length && normalized) recordVocabularyDeletion(normalized);
+  persist(entries.filter((entry) => entry.id !== idOrWord && normalizeVocabularyWord(entry.word) !== normalized));
 }
 
 /* Re-insert a removed entry at its old list position when the undo toast is used. */
 export function restoreVocabulary(entry: VocabularyEntry, index: number) {
   const entries = listVocabulary();
   entries.splice(Math.min(Math.max(index, 0), entries.length), 0, entry);
+  clearVocabularyDeletion(entry.word);
   persist(entries);
 }
 

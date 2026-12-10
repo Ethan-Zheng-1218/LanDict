@@ -58,7 +58,8 @@ describe("ReadingArticlePage", () => {
     const cluster = within(toolbar).getByTestId("reading-tool-cluster");
     expect(cluster).toHaveTextContent("返回字体朗读收藏");
     expect(within(cluster).getByTitle("阅读进度")).toBeInTheDocument();
-    expect(screen.getByTestId("reader-side-panel")).toBeVisible();
+    expect(screen.getByTestId("reader-side-panel")).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "展开阅读侧栏" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /展开辅助面板|收起辅助面板/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("article-body").querySelector(".reading-meta-chip")).not.toBeInTheDocument();
   });
@@ -69,7 +70,7 @@ describe("ReadingArticlePage", () => {
     const popover = await screen.findByTestId("reading-word-popover");
     expect(popover).toHaveTextContent("around");
     expect(within(popover).getByRole("button", { name: /加入生词本/ })).toBeInTheDocument();
-    expect(screen.getByTestId("reader-side-panel")).toHaveAccessibleName("生词本");
+    expect(screen.getByTestId("reader-side-panel")).not.toBeVisible();
   });
 
   it("makes words in the title and summary clickable too", () => {
@@ -98,6 +99,7 @@ describe("ReadingArticlePage", () => {
     saveVocabulary({ word: "unrelated", meaning: "无关的", source: "测试", sourceType: "reading" });
     render(<MemoryRouter><ReadingArticlePage /></MemoryRouter>);
     expect(screen.getAllByRole("button", { name: "查词 Governments" })[0]).toHaveClass("is-saved");
+    fireEvent.click(screen.getByRole("button", { name: "展开阅读侧栏" }));
     const notebook = screen.getByRole("complementary", { name: "生词本" });
     expect(notebook).toHaveTextContent("governments");
     expect(notebook).not.toHaveTextContent("unrelated");
@@ -108,6 +110,7 @@ describe("ReadingArticlePage", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "查词 around" })[0]);
     fireEvent.click(within(screen.getByTestId("reading-word-popover")).getByRole("button", { name: /加入生词本/ }));
     await waitFor(() => expect(listVocabulary().map((entry) => entry.word)).toContain("around"));
+    fireEvent.click(screen.getByRole("button", { name: "展开阅读侧栏" }));
     expect(screen.getByRole("complementary", { name: "生词本" })).toHaveTextContent("around");
   });
 
@@ -173,12 +176,24 @@ describe("ReadingArticlePage", () => {
     expect(listLearningEvents()).toEqual(expect.arrayContaining([expect.objectContaining({ type: "reading" })]));
   });
 
-  it("cycles font size and keeps the notebook visible", () => {
+  it("starts collapsed and expands and collapses the reading sidebar", () => {
+    render(<MemoryRouter><ReadingArticlePage /></MemoryRouter>);
+    const panel = screen.getByTestId("reader-side-panel");
+    expect(panel).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "展开阅读侧栏" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "展开阅读侧栏" }));
+    expect(panel).toBeVisible();
+    expect(screen.getByRole("button", { name: "收起阅读侧栏" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "收起阅读侧栏" }));
+    expect(panel).not.toBeVisible();
+  });
+
+  it("cycles font size without reopening the collapsed notebook", () => {
     render(<MemoryRouter><ReadingArticlePage /></MemoryRouter>);
     const body = screen.getByTestId("article-body");
     fireEvent.click(screen.getByRole("button", { name: "切换字号" }));
     expect(body).toHaveStyle({ fontSize: "19px" });
-    expect(screen.getByRole("complementary", { name: "生词本" })).toBeVisible();
+    expect(screen.getByTestId("reader-side-panel")).not.toBeVisible();
   });
 
   it("reads the article and resets the toolbar state when speech ends", () => {

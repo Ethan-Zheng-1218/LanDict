@@ -1,7 +1,7 @@
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { BookOpen, ChevronDown, Languages, Star, Volume2 } from "@/components/ui/icon";
+import { ArrowLeft, BookOpen, ChevronDown, Languages, Star, Volume2 } from "@/components/ui/icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -14,23 +14,39 @@ import { fetchWordPronunciation, pronunciationAudioLabel, type WordPronunciation
 import { OptionalAiPanel } from "./OptionalAiPanel";
 import { QuerySearchBox } from "./QuerySearchBox";
 import { LookupText } from "./LookupText";
+import { getSpeechVoice } from "../reading/speech";
 
-function speak(text: string, lang: "en-GB" | "en-US") {
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = lang;
-  utterance.rate = 0.92;
-  window.speechSynthesis.speak(utterance);
+type SpeechLang = "en-GB" | "en-US" | "zh-CN";
+const MAX_ONLINE_VOICE_LENGTH = 180;
+
+function isChineseOnlyText(text: string) {
+  return /[\u4e00-\u9fff]/.test(text) && !/[a-zA-Z]/.test(text);
 }
 
-function playPronunciation(text: string, lang: "en-GB" | "en-US", audioUrl?: string) {
-  if (audioUrl && typeof Audio !== "undefined") {
-    const audio = new Audio(audioUrl);
-    void audio.play().catch(() => speak(text, lang));
+function getOnlinePhraseAudioUrl(text: string, lang: "en-GB" | "en-US") {
+  const normalized = text.trim();
+  if (!normalized || normalized.length > MAX_ONLINE_VOICE_LENGTH) return undefined;
+  return `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(normalized)}&type=${lang === "en-GB" ? 1 : 2}`;
+}
+
+function speak(text: string, lang: SpeechLang, onEnd?: () => void) {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+    onEnd?.();
     return;
   }
-  speak(text, lang);
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  if (lang === "en-GB" || lang === "en-US") {
+    const voice = getSpeechVoice(lang);
+    utterance.lang = voice?.lang ?? lang;
+    if (voice) utterance.voice = voice;
+  } else {
+    utterance.lang = lang;
+  }
+  utterance.rate = 0.92;
+  utterance.onend = onEnd ? () => onEnd() : null;
+  utterance.onerror = onEnd ? () => onEnd() : null;
+  window.speechSynthesis.speak(utterance);
 }
 
 function getLemmaNotice(resolvedWord: string, formLabel?: string) {
@@ -41,6 +57,7 @@ export function QueryPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q")?.trim() || "";
   const [input, setInput] = useState(query);
+  const [backStack, setBackStack] = useState<string[]>([]);
   const submittedQuery = useRef<string | null>(null);
 
   useEffect(() => {
@@ -53,8 +70,24 @@ export function QueryPage() {
     if (!normalized) return;
     setInput(value);
     submittedQuery.current = normalized;
-    if (normalized === query) setRetryVersion(version => version + 1);
-    else setParams({ q: normalized });
+    if (normalized === query) {
+      setRetryVersion(version => version + 1);
+      return;
+    }
+    if (query) {
+      setBackStack((stack) => [...stack, query].slice(-20));
+    }
+    setParams({ q: normalized });
+  }
+
+  const previousQuery = backStack.length > 0 ? backStack[backStack.length - 1] : null;
+
+  function goBackToPreviousQuery() {
+    if (!previousQuery) return;
+    setBackStack((stack) => stack.slice(0, -1));
+    setInput(previousQuery);
+    submittedQuery.current = previousQuery;
+    setParams({ q: previousQuery });
   }
   const result = useMemo(() => query ? getQueryResult(query) : null, [query]);
   const [displayedResult, setDisplayedResult] = useState(result);
@@ -64,7 +97,45 @@ export function QueryPage() {
     () => new Set(displayedResult?.panels[0] && !isAiPanelId(displayedResult.panels[0].id) ? [displayedResult.panels[0].id] : []),
   );
   const [wordPronunciation, setWordPronunciation] = useState<WordPronunciation | null>(null);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const vocabulary = useVocabulary();
+
+  function stopSpeech() {
+    activeAudioRef.current?.pause();
+    activeAudioRef.current = null;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeakingKey(null);
+  }
+
+  function playPronunciation(text: string, lang: SpeechLang, audioUrl?: string, key?: string) {
+    if (key && speakingKey === key) {
+      stopSpeech();
+      return;
+    }
+    stopSpeech();
+    if (key) setSpeakingKey(key);
+    const finish = () => setSpeakingKey((current) => (current === key ? null : current));
+    if (audioUrl && typeof Audio !== "undefined") {
+      const audio = new Audio(audioUrl);
+      activeAudioRef.current = audio;
+      audio.onended = finish;
+      audio.onerror = () => {
+        if (activeAudioRef.current !== audio) return;
+        activeAudioRef.current = null;
+        speak(text, lang, finish);
+      };
+      void audio.play().catch(() => {
+        if (activeAudioRef.current !== audio) return;
+        activeAudioRef.current = null;
+        speak(text, lang, finish);
+      });
+      return;
+    }
+    speak(text, lang, finish);
+  }
+
+  useEffect(() => () => stopSpeech(), [query]);
   const lookupWord = displayedResult?.kind === "word" ? displayedResult.resolvedWord ?? displayedResult.correctedWord ?? displayedResult.query : query;
   const isReverseLookup = displayedResult?.kind === "word" && isChineseWord(displayedResult.query);
   const britishPhonetic = wordPronunciation?.british.ipa || "—";
@@ -177,12 +248,24 @@ export function QueryPage() {
     );
   }
 
+  const showSaveWord = displayedResult.kind === "word" && !isReverseLookup;
+  const headerActions = showSaveWord || previousQuery ? (
+    <div className="query-header-actions">
+      {showSaveWord && (
+        <Button variant="ghost" size="sm" aria-pressed={Boolean(savedEntry)} className={savedEntry ? "save-word-button saved" : "save-word-button"} onClick={toggleSavedWord} type="button"><Star />{savedEntry ? "已加入生词本" : "加入生词本"}</Button>
+      )}
+      {previousQuery && (
+        <Button variant="ghost" size="sm" className="query-back-button" onClick={goBackToPreviousQuery} title={`返回：${previousQuery}`} type="button">
+          <ArrowLeft size={15} />返回
+        </Button>
+      )}
+    </div>
+  ) : undefined;
+
   return (
     <section className="query-page">
       {queryControls}
-      <PageHeader className={displayedResult.kind === "word" ? "query-header query-header-word" : "query-header query-header-long"} headingLevel={2} title={query} actionsInline actions={displayedResult.kind === "word" && !isReverseLookup && (
-          <Button variant="ghost" size="sm" aria-pressed={Boolean(savedEntry)} className={savedEntry ? "save-word-button saved" : "save-word-button"} onClick={toggleSavedWord} type="button"><Star />{savedEntry ? "已加入生词本" : "加入生词本"}</Button>
-        )}>
+      <PageHeader className={displayedResult.kind === "word" ? "query-header query-header-word" : "query-header query-header-long"} headingLevel={2} title={query} actionsInline actions={headerActions}>
           {displayedResult.kind === "word" && displayedResult.correctedWord && <p className="query-spelling-notice" role="status">拼写可能有误，已为你显示 <button type="button" onClick={() => submitQuery(displayedResult.correctedWord!)}>{displayedResult.correctedWord}</button> 的解释。</p>}
           {displayedResult.kind === "word" && Boolean(displayedResult.spellingSuggestions?.length) && <p className="query-spelling-notice">你可能想查：{displayedResult.spellingSuggestions!.map(word => <button key={word} type="button" onClick={() => submitQuery(word)}>{word}</button>)}</p>}
           {displayedResult.kind === "word" && displayedResult.resolvedWord && !displayedResult.correctedWord && (
@@ -195,8 +278,20 @@ export function QueryPage() {
           )}
           {displayedResult.kind === "word" && !isReverseLookup && (
             <div className="pronunciation-row">
-              <Button size="sm" variant="ghost" aria-label={`英 ${britishPhonetic}`} data-online-audio-url={wordPronunciation?.british.audioUrl} onClick={() => playPronunciation(lookupWord, "en-GB", wordPronunciation?.british.audioUrl)} title={pronunciationAudioLabel(wordPronunciation?.british.audioSource ?? "system-tts", "uk")} type="button"><Volume2 size={16} />英 {britishPhonetic}</Button>
-              <Button size="sm" variant="ghost" aria-label={`美 ${americanPhonetic}`} data-online-audio-url={wordPronunciation?.american.audioUrl} onClick={() => playPronunciation(lookupWord, "en-US", wordPronunciation?.american.audioUrl)} title={pronunciationAudioLabel(wordPronunciation?.american.audioSource ?? "system-tts", "us")} type="button"><Volume2 size={16} />美 {americanPhonetic}</Button>
+              <Button size="sm" variant="ghost" aria-label={`英 ${britishPhonetic}`} data-online-audio-url={wordPronunciation?.british.audioUrl} onClick={() => playPronunciation(lookupWord, "en-GB", wordPronunciation?.british.audioUrl, "word-uk")} title={pronunciationAudioLabel(wordPronunciation?.british.audioSource ?? "system-tts", "uk")} type="button"><Volume2 size={16} />英 {britishPhonetic}</Button>
+              <Button size="sm" variant="ghost" aria-label={`美 ${americanPhonetic}`} data-online-audio-url={wordPronunciation?.american.audioUrl} onClick={() => playPronunciation(lookupWord, "en-US", wordPronunciation?.american.audioUrl, "word-us")} title={pronunciationAudioLabel(wordPronunciation?.american.audioSource ?? "system-tts", "us")} type="button"><Volume2 size={16} />美 {americanPhonetic}</Button>
+            </div>
+          )}
+          {displayedResult.kind !== "word" && (
+            <div className="pronunciation-row">
+              {isChineseOnlyText(query) ? (
+                <Button size="sm" variant="ghost" aria-label={speakingKey === "phrase-zh" ? "停止朗读" : "朗读"} aria-pressed={speakingKey === "phrase-zh"} onClick={() => playPronunciation(query, "zh-CN", undefined, "phrase-zh")} title="系统中文朗读" type="button"><Volume2 size={16} />{speakingKey === "phrase-zh" ? "停止朗读" : "朗读"}</Button>
+              ) : (
+                <>
+                  <Button size="sm" variant="ghost" aria-label={speakingKey === "phrase-uk" ? "停止英式朗读" : "英式朗读"} aria-pressed={speakingKey === "phrase-uk"} onClick={() => playPronunciation(query, "en-GB", getOnlinePhraseAudioUrl(query, "en-GB"), "phrase-uk")} title="英式朗读（优先在线语音，离线自动切换系统朗读）" type="button"><Volume2 size={16} />{speakingKey === "phrase-uk" ? "停止朗读" : "英式朗读"}</Button>
+                  <Button size="sm" variant="ghost" aria-label={speakingKey === "phrase-us" ? "停止美式朗读" : "美式朗读"} aria-pressed={speakingKey === "phrase-us"} onClick={() => playPronunciation(query, "en-US", getOnlinePhraseAudioUrl(query, "en-US"), "phrase-us")} title="美式朗读（优先在线语音，离线自动切换系统朗读）" type="button"><Volume2 size={16} />{speakingKey === "phrase-us" ? "停止朗读" : "美式朗读"}</Button>
+                </>
+              )}
             </div>
           )}
       </PageHeader>

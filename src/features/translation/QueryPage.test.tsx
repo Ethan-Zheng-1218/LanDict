@@ -48,6 +48,30 @@ describe("QueryPage", () => {
     expect(screen.getByLabelText("重新查询")).toHaveValue("school");
   });
 
+  it("reads English phrases and sentences aloud with online audio and system fallback", async () => {
+    const played: string[] = [];
+    vi.stubGlobal("Audio", vi.fn().mockImplementation((url: string) => ({
+      play: vi.fn().mockImplementation(() => { played.push(url); return Promise.resolve(); }),
+      pause: vi.fn(),
+      onended: null,
+      onerror: null,
+    })));
+    render(<MemoryRouter initialEntries={["/query?q=take%20care%20of"]}><QueryPage /></MemoryRouter>);
+    const ukButton = await screen.findByRole("button", { name: "英式朗读" });
+    const usButton = screen.getByRole("button", { name: "美式朗读" });
+    expect(ukButton).toBeInTheDocument();
+    expect(usButton).toBeInTheDocument();
+    fireEvent.click(ukButton);
+    expect(played[0]).toContain("https://dict.youdao.com/dictvoice?audio=take%20care%20of&type=1");
+  });
+
+  it("reads Chinese sentences aloud using zh-CN system speech", async () => {
+    render(<MemoryRouter initialEntries={["/query?q=今天天气真好"]}><QueryPage /></MemoryRouter>);
+    const speakButton = await screen.findByRole("button", { name: "朗读" });
+    fireEvent.click(speakButton);
+    expect(window.speechSynthesis.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "今天天气真好", lang: "zh-CN" }));
+  });
+
   it("shows a Youdao phrase without word controls and records its real source", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ce: { word: [{ "return-phrase": { l: { i: "计算机" } }, trs: [{ tr: [{ l: { i: ["computer"], "#tran": "计算机" } }] }] }] } }) })));
     render(<MemoryRouter initialEntries={["/query?q=计算机"]}><QueryPage /></MemoryRouter>);
@@ -475,6 +499,29 @@ describe("QueryPage", () => {
     await waitFor(() => expect(window.speechSynthesis.speak).toHaveBeenCalled());
     const utterance = vi.mocked(window.speechSynthesis.speak).mock.calls.at(-1)?.[0] as SpeechSynthesisUtterance;
     expect(utterance.lang).toBe("en-US");
+  });
+
+  it("lets the user jump back to the previous sentence after clicking a word inside a translation", async () => {
+    render(
+      <MemoryRouter initialEntries={["/query?q=hello%20world"]}>
+        <QueryPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "hello world", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "返回" })).not.toBeInTheDocument();
+
+    const searchInput = screen.getByRole("textbox", { name: "重新查询" });
+    fireEvent.change(searchInput, { target: { value: "neural" } });
+    fireEvent.submit(searchInput.closest("form")!);
+
+    expect(screen.getByRole("heading", { name: "neural", level: 2 })).toBeInTheDocument();
+    const backButton = screen.getByRole("button", { name: "返回" });
+    expect(backButton).toBeInTheDocument();
+
+    fireEvent.click(backButton);
+    expect(screen.getByRole("heading", { name: "hello world", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "返回" })).not.toBeInTheDocument();
   });
 
 });

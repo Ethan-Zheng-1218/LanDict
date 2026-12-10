@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "landict-sync",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-08",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "landict-sync-db",
+      "database_id": "46f2b67d-a17d-476e-b715-e8a52cd8b15b"
+    }
+  ]
+}

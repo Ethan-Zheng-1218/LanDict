@@ -7,8 +7,8 @@ import {
   Play as PlayIcon, Search as SearchIcon, Settings as SettingsIcon, SlidersHorizontal as Sliders,
   Sparkles as SparklesIcon, Square, Star as StarIcon, StickyNote as Note,
   Trash2 as Trash, Type as FontSize, Volume2 as Speaker, X as Close,
-  Bookmark as BookmarkIcon, Download as DownloadIcon, Upload as UploadIcon, Eye as EyeIcon, EyeOff as EyeOffIcon,
-  GraduationCap as GraduateIcon, ListFilter as FilterIcon,
+  Bookmark as BookmarkIcon, Cloud as CloudIcon, Download as DownloadIcon, Upload as UploadIcon, Eye as EyeIcon, EyeOff as EyeOffIcon,
+  GraduationCap as GraduateIcon, ListFilter as FilterIcon, LogOut as LogOutIcon, RefreshCw as RefreshCwIcon, User as UserIcon,
 } from "lucide-react"
 
 export type IconProps = LucideProps
@@ -28,9 +28,11 @@ export const Bookmark = icon(BookmarkIcon)
 export const Check = icon(CheckIcon)
 export const ChevronDown = icon(Down)
 export const ChevronRight = icon(Right)
+export const Cloud = icon(CloudIcon)
 export const Copy = icon(CopyIcon)
 export const Download = icon(DownloadIcon)
 export const Upload = icon(UploadIcon)
+export const User = icon(UserIcon)
 export const Eraser = icon(EraserIcon)
 export const Eye = icon(EyeIcon)
 export const EyeOff = icon(EyeOffIcon)
@@ -40,11 +42,13 @@ export const Graduate = icon(GraduateIcon)
 export const Info = icon(InfoIcon)
 export const Languages = icon(Translate)
 export const ListFilter = icon(FilterIcon)
+export const LogOut = icon(LogOutIcon)
 export const Palette = icon(PaletteIcon)
 export const PanelLeftIcon = icon(PanelLeft)
 export const PanelRightOpen = icon(PanelRight)
 export const Pause = icon(PauseIcon)
 export const Play = icon(PlayIcon)
+export const RefreshCw = icon(RefreshCwIcon)
 export const Search = icon(SearchIcon)
 export const Settings = icon(SettingsIcon)
 export const Settings2 = Settings

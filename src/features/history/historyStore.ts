@@ -1,4 +1,5 @@
 import { dispatchStorageEvent, readStored, writeStored } from "../../lib/browserStorage";
+import { recordHistoryClear } from "../sync/tombstones";
 
 export const HISTORY_STORAGE_KEY = "landict.history.v1";
 export const HISTORY_CHANGED_EVENT = "landict:history-changed";
@@ -62,6 +63,7 @@ export function updateHistoryPreview(query: string, preview: string): void {
 }
 
 export function clearHistory(): void {
+  recordHistoryClear();
   writeStored(HISTORY_STORAGE_KEY, []);
   dispatchStorageEvent(HISTORY_CHANGED_EVENT);
 }

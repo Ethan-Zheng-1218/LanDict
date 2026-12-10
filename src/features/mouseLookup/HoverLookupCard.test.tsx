@@ -5,6 +5,7 @@ import { resolveQuery } from "../translation/translationService";
 import { requestAiPanels } from "../translation/aiTranslationProvider";
 import { fetchWordPronunciation } from "../translation/pronunciationService";
 import { listVocabulary, saveVocabulary } from "../vocabulary/vocabularyStore";
+import { DEFAULT_SETTINGS, saveSettings } from "../settings/settingsStore";
 
 vi.mock("../translation/translationService", () => ({ resolveQuery: vi.fn() }));
 vi.mock("../translation/aiTranslationProvider", () => ({ requestAiPanels: vi.fn(), describeAiError: (error: Error) => error.message }));
@@ -158,6 +159,16 @@ it("plays the recording the shared pronunciation chain provides", async () => {
   expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
 });
 
+it("still shows a pronunciation button for inflected words without IPA", async () => {
+  vi.mocked(resolveQuery).mockResolvedValue({ ...wordResult("converters", "转换器（converter 的复数）"), britishPhonetic: "—" });
+  render(<HoverLookupCard sample={{ id: 1, word: "converters", context: "", source: "uia" }} />);
+  await screen.findByText("转换器（converter 的复数）");
+  const button = screen.getByRole("button", { name: "英式发音" });
+  expect(button).toHaveTextContent("英 朗读");
+  fireEvent.click(button);
+  expect(window.speechSynthesis.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "converters", lang: "en-GB" }));
+});
+
 it("activates the window only when the user presses inside the card", async () => {
   vi.mocked(resolveQuery).mockResolvedValue(wordResult("bank", "银行；河岸"));
   const activate = vi.fn();
@@ -166,4 +177,14 @@ it("activates the window only when the user presses inside the card", async () =
   expect(activate).not.toHaveBeenCalled();
   fireEvent.pointerDown(screen.getByRole("button", { name: "英式发音" }));
   expect(activate).toHaveBeenCalledOnce();
+});
+
+it("automatically expands and requests AI translation when hover AI auto-translate is enabled", async () => {
+  saveSettings({ mouseLookup: { ...DEFAULT_SETTINGS.mouseLookup, aiAutoTranslate: true } });
+  vi.mocked(resolveQuery).mockResolvedValue(wordResult("bank", "银行；河岸"));
+  vi.mocked(requestAiPanels).mockResolvedValue([{ id: "ai-context", label: "AI 语境义", badge: "", title: "", body: "这里指河岸。" }]);
+  render(<HoverLookupCard sample={{ id: 1, word: "bank", context: "He sat on the bank.", source: "uia" }} />);
+  expect(await screen.findByText("这里指河岸。")).toBeInTheDocument();
+  expect(requestAiPanels).toHaveBeenCalledWith({ text: "bank", mode: "word", context: "He sat on the bank." }, expect.any(AbortSignal));
+  expect(screen.getByRole("button", { name: "收起AI解释" })).toHaveAttribute("aria-expanded", "true");
 });

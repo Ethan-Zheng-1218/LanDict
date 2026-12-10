@@ -9,6 +9,7 @@ import {
   Settings,
   StickyNote,
   Graduate,
+  User,
 } from "@/components/ui/icon";
 
 import { BrandLogo } from "@/components/ui/brand-logo";
@@ -24,8 +25,10 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
-import { SettingsPage } from "@/features/settings/SettingsPage";
+import { SettingsPage, type SettingsSectionId } from "@/features/settings/SettingsPage";
 import { loadSettings, SETTINGS_CHANGED_EVENT, SETTINGS_STORAGE_KEY } from "@/features/settings/settingsStore";
+import { useCloudSession } from "@/features/sync/cloudAuth";
+import { startAutoCloudSync, useCloudSyncMeta } from "@/features/sync/cloudSync";
 
 export const APP_NAV_ITEMS = [
   { label: "首页", to: "/", icon: Home },
@@ -45,6 +48,11 @@ export function AppFrame({ children }: PropsWithChildren) {
   const location = useLocation();
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>("general");
+  const cloudSession = useCloudSession();
+  const cloudSyncMeta = useCloudSyncMeta();
+
+  useEffect(() => startAutoCloudSync(), []);
 
   useLayoutEffect(() => {
     const applyTheme = () => { document.documentElement.dataset.theme = loadSettings().appearance.theme; };
@@ -140,9 +148,43 @@ export function AppFrame({ children }: PropsWithChildren) {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
+                  className={cloudSession ? "settings-link sidebar-account-button is-logged-in" : "settings-link sidebar-account-button"}
+                  isActive={settingsOpen && settingsSection === "account"}
+                  render={(
+                    <button
+                      aria-label={cloudSession ? `已登录：${cloudSession.user.displayName}` : "登录"}
+                      title={cloudSession ? `${cloudSession.user.displayName}（${cloudSession.user.email}）· 已登录` : "登录并开启云同步"}
+                      onClick={() => { setSettingsSection("account"); setSettingsOpen(true); }}
+                      type="button"
+                    />
+                  )}
+                >
+                  {cloudSession ? (
+                    <>
+                      <span className="sidebar-account-avatar" aria-hidden="true">
+                        {(cloudSession.user.displayName.trim().charAt(0) || "U").toUpperCase()}
+                        <i className={`sidebar-account-dot status-${cloudSyncMeta.status}`} />
+                      </span>
+                      <span className="sidebar-account-info">
+                        <span className="sidebar-account-name">{cloudSession.user.displayName}</span>
+                        <span className={`sidebar-account-status status-${cloudSyncMeta.status}`}>
+                          {cloudSyncMeta.status === "syncing" ? "同步中" : cloudSyncMeta.status === "error" ? "同步异常" : "已同步"}
+                        </span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <User aria-hidden="true" />
+                      <span>登录</span>
+                    </>
+                  )}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
                   className="settings-link"
-                  isActive={settingsOpen || location.pathname === "/settings"}
-                  render={<Link aria-label="设置" onClick={(event) => { event.preventDefault(); setSettingsOpen(true); }} to="/settings" />}
+                  isActive={(settingsOpen && settingsSection !== "account") || location.pathname === "/settings"}
+                  render={<Link aria-label="设置" onClick={(event) => { event.preventDefault(); setSettingsSection("general"); setSettingsOpen(true); }} to="/settings" />}
                 >
                   <Settings aria-hidden="true" />
                   <span>设置</span>
@@ -163,7 +205,7 @@ export function AppFrame({ children }: PropsWithChildren) {
           {children}
         </main>
       </div>
-      {settingsOpen && <SettingsPage onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPage initialSection={settingsSection} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

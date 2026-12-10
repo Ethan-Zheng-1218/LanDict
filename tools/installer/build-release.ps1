@@ -36,7 +36,20 @@ try {
         & pnpm tauri build --no-bundle
         if ($LASTEXITCODE -ne 0) {throw 'LanDict release application build failed'}
     }
+    # Verify lightweight bootstrap assets required for background local-translation setup.
+    $payload=Join-Path $projectRoot 'src-tauri/target/local-translation'
+    foreach ($relative in @('MODEL-LICENSE.txt','runtime/concrt140.dll','runtime/msvcp140.dll','runtime/msvcp140_1.dll','runtime/msvcp140_2.dll','runtime/msvcp140_atomic_wait.dll','runtime/msvcp140_codecvt_ids.dll','runtime/vcruntime140.dll','runtime/vcruntime140_1.dll')) {
+        $path=Join-Path $payload $relative
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) { throw "Incomplete local translation bootstrap asset: $relative" }
+    }
+    $releaseBinary=Join-Path $projectRoot 'src-tauri/target/release/landict.exe'
+    $binaryVersion=(Get-Item -LiteralPath $releaseBinary).VersionInfo.ProductVersion
+    if ($binaryVersion -ne $appVersion) { throw "Release binary version $binaryVersion does not match $appVersion. Rebuild without -SkipAppBuild." }
+    $baseConfig=Get-Content -LiteralPath (Join-Path $projectRoot 'src-tauri/tauri.conf.json') -Raw | ConvertFrom-Json
+    if ($baseConfig.bundle.resources.'../tools/local-translation/prepare-background.ps1' -ne 'local-translation-bootstrap/prepare.ps1') { throw 'Release must bundle the local-translation bootstrap script.' }
     $config='src-tauri/tauri.installer.conf.json'
+    $installerConfig=Get-Content -LiteralPath (Join-Path $projectRoot $config) -Raw | ConvertFrom-Json
+    if ($installerConfig.bundle.windows.webviewInstallMode.type -ne 'downloadBootstrapper') { throw 'Release must use downloadBootstrapper for WebView2.' }
     if ($TestPackage) {
         # Same template and release payload; separate product keys and shortcuts for host smoke tests.
         $testConfig=Get-Content -LiteralPath (Join-Path $projectRoot $config) -Raw | ConvertFrom-Json
@@ -49,7 +62,15 @@ try {
     $previousBuild=$env:LANDICT_INSTALLER_BUILD
     $env:LANDICT_INSTALLER_BUILD=$buildDirectory
     try {
-        & pnpm tauri bundle --bundles nsis --config $config
+        # Bundling uses the already installed, lockfile-pinned CLI; it does not install dependencies.
+        & node (Join-Path $projectRoot 'node_modules/@tauri-apps/cli/tauri.js') bundle --bundles nsis --config $config
         if ($LASTEXITCODE -ne 0) {throw 'LanDict NSIS bundling failed'}
+        $setupName=if ($TestPackage) { "LanDict Installer Test_${appVersion}_x64-setup.exe" } else { "LanDict_${appVersion}_x64-setup.exe" }
+        $setup=Join-Path $projectRoot "src-tauri/target/release/bundle/nsis/$setupName"
+        if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Installer not produced: $setup" }
+        $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+        [IO.File]::WriteAllText("$setup.sha256", "$hash  $setupName`n", [Text.UTF8Encoding]::new($false))
+        Write-Host "Installer: $setup"
+        Write-Host "SHA256: $hash"
     } finally {$env:LANDICT_INSTALLER_BUILD=$previousBuild}
 } finally {Pop-Location}

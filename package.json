@@ -1,7 +1,7 @@
 {
   "name": "landict",
   "private": true,
-  "version": "0.1.11",
+  "version": "1.2.2",
   "type": "module",
   "scripts": {
     "dev": "node tools/ensure-dictionary-index.mjs && vite --host 127.0.0.1",

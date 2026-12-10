@@ -1,4 +1,5 @@
 import { dispatchStorageEvent, readStored, writeStored } from "../../lib/browserStorage";
+import { recordAnnotationDeletion } from "../sync/tombstones";
 
 export const READING_STORAGE_KEY = "landict.reading.v1";
 export const READING_CHANGED_EVENT = "landict:reading-changed";
@@ -105,6 +106,7 @@ export function addReadingAnnotation(articleId: string, annotation: ReadingAnnot
 export function removeReadingAnnotation(articleId: string, annotationId: string): void {
   const current = getReadingRecord(articleId);
   if (!current) return;
+  recordAnnotationDeletion(annotationId);
   saveReadingAnnotations(articleId, current.annotations.filter((annotation) => annotation.id !== annotationId), current.title);
 }
 
